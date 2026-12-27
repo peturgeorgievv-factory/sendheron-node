@@ -3476,7 +3476,7 @@
     },
     "/api/v1/sending/domains": {
       "get": {
-        "description": "Default first, then newest first. Each domain carries the DNS records to publish and whether each one was found at the last verify. A domain must reach VERIFIED before this workspace can send from addresses under it.",
+        "description": "Default first, then newest first. Each domain carries the DNS records to publish and whether each one was found at the last check. A domain must reach VERIFIED before this workspace can send from addresses under it. Verified domains keep being checked: one whose DKIM records go missing sends until `sendingStopsAt`, then turns FAILED until they are back.",
         "operationId": "SendingDomainsController_listDomains",
         "parameters": [
           {
@@ -3587,7 +3587,7 @@
     },
     "/api/v1/sending/domains/{domainId}/verify": {
       "post": {
-        "description": "Safe to call repeatedly while waiting for DNS to propagate, but rate limited to 6 per minute: each call queries the provider and resolves DNS. A domain that was added before ownership challenges were required is issued one here and comes back PENDING with the record to publish, rather than verifying.",
+        "description": "Safe to call repeatedly while waiting for DNS to propagate, but rate limited to 6 per minute: each call queries the provider and resolves DNS. On a domain that was verified before, it runs the regular check of its records right away: missing records do not stop it before `sendingStopsAt` unless the provider already refuses its mail, and one that stopped sends again once its records are back.",
         "operationId": "SendingDomainsController_verifyDomain",
         "parameters": [
           {
@@ -3616,6 +3616,9 @@
           },
           "429": {
             "description": "Too many verification attempts: wait and retry"
+          },
+          "503": {
+            "description": "The email provider could not be reached: the status stays as it was, try again later"
           }
         },
         "security": [
@@ -3631,7 +3634,7 @@
     },
     "/api/v1/sending/domains/{domainId}": {
       "delete": {
-        "description": "Sends from addresses under this domain stop being permitted, and sequence enrollments relying on it pause rather than fail. Other workspaces that authenticated the same domain keep theirs.",
+        "description": "Sends from addresses under this domain stop being permitted, and sequence enrollments relying on it pause rather than fail. With a verified parent domain in the workspace, the parent covers those addresses instead. Other workspaces that authenticated the same domain keep theirs.",
         "operationId": "SendingDomainsController_removeDomain",
         "parameters": [
           {
@@ -3672,7 +3675,7 @@
     },
     "/api/v1/sending/identities": {
       "get": {
-        "description": "Default first, then oldest first. Each entry carries `sendability`: SENDABLE (the domain is authenticated in this workspace), DOMAIN_PENDING (added here, not verified yet), or DOMAIN_UNVERIFIED (not authenticated here). A domain another workspace of the account verified counts as unverified here: relying on another workspace's proof is the account owner's call, made in the dashboard, and no key reaches beyond its workspace.",
+        "description": "Default first, then oldest first. Each entry carries `sendability`: SENDABLE (the domain is authenticated in this workspace), DOMAIN_PENDING (added here, but not verified yet, or stopped because its DNS records went missing), or DOMAIN_UNVERIFIED (not authenticated here). A domain another workspace of the account verified counts as unverified here: relying on another workspace's proof is the account owner's call, made in the dashboard, and no key reaches beyond its workspace.",
         "operationId": "SenderIdentitiesController_listIdentities",
         "parameters": [
           {
@@ -7545,7 +7548,7 @@
           "valid": {
             "type": "boolean",
             "nullable": true,
-            "description": "Whether the record was found as published at the last verify. Null until a verify has checked it."
+            "description": "Whether the record was found as published at the last check. Null until one has looked."
           }
         },
         "required": [
@@ -7577,7 +7580,7 @@
               "VERIFIED",
               "FAILED"
             ],
-            "description": "PENDING until the records are published and a verify finds them, VERIFIED once the workspace may send from the domain, FAILED when the last verify did not find them (verify again once they propagate)."
+            "description": "PENDING until the records are published and a verify finds them, VERIFIED once the workspace may send from the domain, FAILED when the last verify did not find them (verify again once they propagate) or when a verified domain lost its records and stopped sending (it returns to VERIFIED on its own once they are back)."
           },
           "dnsRecords": {
             "description": "The records to publish: the provider DKIM records, the advisory DMARC record, the ownership challenge TXT record while one is outstanding and, when the mail subdomain is free, the MAIL FROM MX and SPF records.",
@@ -7593,7 +7596,26 @@
           "verifiedAt": {
             "type": "string",
             "format": "date-time",
-            "nullable": true
+            "nullable": true,
+            "description": "When the domain was last verified. Kept if it stops sending later: `status` says whether it sends now."
+          },
+          "recordsCheckedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the records of a verified domain were last looked up: every few hours, and every hour while a DKIM record is missing. Null before the first of these checks."
+          },
+          "recordsMissingSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Since when a DKIM record of the verified domain has been missing. Null while all are published."
+          },
+          "sendingStopsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When sending from the domain stops unless its missing DKIM records are published again; the people in the workspace are emailed at least a day before. Once the status is FAILED, when it stopped. Null when no stop is due."
           },
           "createdAt": {
             "type": "string",
@@ -7612,6 +7634,9 @@
           "dnsRecords",
           "isDefault",
           "verifiedAt",
+          "recordsCheckedAt",
+          "recordsMissingSince",
+          "sendingStopsAt",
           "createdAt",
           "updatedAt"
         ]
@@ -7621,7 +7646,7 @@
         "properties": {
           "domain": {
             "type": "string",
-            "description": "The domain to authenticate, without scheme or path. Case and a trailing dot are normalized away. Authenticating a domain covers every address under it, including subdomains.",
+            "description": "The domain to authenticate, without scheme or path. Case and a trailing dot are normalized away. Authenticating a domain covers every address under it, including subdomains, except those of a subdomain that was verified on its own: that one decides for them.",
             "example": "mail.acme.com"
           }
         },
@@ -7669,7 +7694,7 @@
               "DOMAIN_PENDING",
               "DOMAIN_UNVERIFIED"
             ],
-            "description": "Whether the address can send, derived from the domains this workspace holds at read time: SENDABLE (the domain is verified here), DOMAIN_PENDING (added here, not verified yet), DOMAIN_UNVERIFIED (not authenticated here; a domain verified in another workspace of the account counts as unverified)."
+            "description": "Whether the address can send, derived from the domains this workspace holds at read time: SENDABLE (the domain is verified here), DOMAIN_PENDING (added here, but not verified yet, or stopped because its DNS records went missing), DOMAIN_UNVERIFIED (not authenticated here; a domain verified in another workspace of the account counts as unverified). With a domain and its subdomain both here, the closest one that was ever verified decides."
           },
           "createdAt": {
             "type": "string",

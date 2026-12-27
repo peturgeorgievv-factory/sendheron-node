@@ -71,6 +71,8 @@ export type SendBlockReason = DroppedRecipientResponse['reason'];
  * state. These are your bugs or setup to fix (alert on them), not facts
  * about the recipient. `SENDER_UNDER_REVIEW` clears once the organization is
  * approved as a sender: watch `plan.sendingReview` on `usage.get()`.
+ * `SENDER_DOMAIN_UNVERIFIED` can also start on a domain that was verified,
+ * when its DKIM records go missing, and clears on its own once they are back.
  */
 export const SENDER_SIDE_BLOCK_REASONS = [
   'ORG_SENDING_PAUSED',

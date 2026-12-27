@@ -46,6 +46,30 @@ Nothing in the SDK's types or calls changed.
   so `openCount` and `clickCount` can read lower than before. The doc
   comments on `unconfirmedOpenCount`, `EmailSendStatus` and `emails.get()`
   follow.
+- A verified sending domain can now stop sending (backend #199, live since
+  2026-12-27). The API keeps checking the DNS records of verified domains.
+  When a domain's DKIM records stay missing, an email tells the people in
+  the workspace, at least a day ahead, when sending from it will stop. (A
+  domain whose mail the email provider already refuses stops at once.)
+  While it is stopped, `emails.send()` and `emails.sendTemplate()` from it
+  answer `SUPPRESSED` with `SENDER_DOMAIN_UNVERIFIED`, a reason the SDK
+  already has, and `emails.sendBulk()` counts every recipient in `blocked`.
+  When the workspace's default sender is on that domain, `forms.signup()`
+  answers its `409` `signupForms.unavailable`. Sending starts again on its
+  own once the records are back; sends refused in between are not replayed.
+  The doc comment on `SENDER_SIDE_BLOCK_REASONS` and the README say so.
+- On routes the SDK does not wrap (backend #199): a sending domain carries
+  `recordsCheckedAt` (when the records of a verified domain were last
+  looked up), `recordsMissingSince` (since when a DKIM record has been
+  missing) and `sendingStopsAt` (when sending stops unless they are
+  published again, or, once `status` is `FAILED`, when it stopped), each
+  always present and `null` when empty. `verifiedAt` stays set while a
+  domain is stopped: `status` says whether it sends. A subdomain that was
+  verified on its own decides for its own addresses, so they stop with it
+  even when its parent domain is verified. A sender identity on a stopped
+  domain reads `DOMAIN_PENDING`.
+  `POST /api/v1/sending/domains/{domainId}/verify` declares a `503`: the
+  email provider could not be reached, and the status stays as it was.
 
 ## 1.0.1
 
