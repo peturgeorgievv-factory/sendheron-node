@@ -37,6 +37,15 @@ Nothing in the SDK's types or calls changed.
   activates a sequence whose tag or template was deleted, but its code is
   now `sequences.tagDeleted` or `sequences.templateDeleted` in place of
   `sequences.incompleteStepConfig`.
+- `unconfirmedOpenCount` on a send record also counts a pixel fetch by
+  Gmail's image proxy within seconds of a marketing send, beside those by a
+  mail privacy proxy (backend #198, live since 2026-12-22). Such a fetch
+  used to count in `openCount`, so a send with no other open or click now
+  reads `DELIVERED` where it read `OPENED`. The API also recognizes more of
+  the fetches mail systems make by themselves as machine opens and clicks,
+  so `openCount` and `clickCount` can read lower than before. The doc
+  comments on `unconfirmedOpenCount`, `EmailSendStatus` and `emails.get()`
+  follow.
 
 ## 1.0.1
 

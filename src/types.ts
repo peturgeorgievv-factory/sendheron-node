@@ -37,9 +37,10 @@ export type SendChannel = NonNullable<SendRecordResponse['channel']>;
  * capacity, a new sender's warm-up or an import's checked first sends, and
  * goes out by itself, so never retry it either. `SCHEDULED` is a send with
  * `sendAt` that has not fired, and `CANCELLED` one cancelled before it did.
- * `OPENED` and `CLICKED` mean a person opened or clicked. A send that only
- * machines touched (security scanners, link checkers, a privacy proxy
- * fetching the pixel) reads `DELIVERED`: their events still prove delivery.
+ * `OPENED` and `CLICKED` mean a person opened or clicked. A send touched
+ * only by machines (security scanners, link checkers) or by pixel fetches
+ * nobody can confirm as a reader (`unconfirmedOpenCount`) reads
+ * `DELIVERED`: those events still prove delivery.
  */
 export type EmailSendStatus = SendRecordResponse['status'];
 

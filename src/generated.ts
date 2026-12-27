@@ -162,8 +162,9 @@ export interface SendRecordResponse {
   /** Clicks by scanners and automated clients, never in clickCount. */
   machineClickCount: number;
   /**
-   * Pixel fetches by a mail privacy proxy (Apple Mail Privacy Protection):
-   * maybe a reader, maybe nobody.
+   * Pixel fetches that may be a reader or nobody: a mail privacy proxy (Apple
+   * Mail Privacy Protection), or Gmail's image proxy seconds after a marketing
+   * send.
    */
   unconfirmedOpenCount: number;
   /** @format date-time */
