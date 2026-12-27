@@ -94,6 +94,14 @@ dashboard. Sends refused before approval are not replayed afterwards: send
 them again, with a new idempotency key if you pass your own, since a reused
 key can replay the recorded refusal.
 
+`SENDER_DOMAIN_UNVERIFIED` is sender-side too, and it can start on a domain
+that was verified. SendHeron keeps checking the DNS records of verified
+domains: when a domain's DKIM records stay missing, an email tells the
+people in the workspace when sending from it will stop, and once it has,
+every send from it is suppressed with this reason. Publish the records
+again and sending starts again on its own. Sends refused in between are not
+replayed: send them again, as above.
+
 `ADDRESS_UNDELIVERABLE` is recipient-side: the address cannot receive
 email. Either it is on the platform-wide list of addresses that
 hard-bounced as nonexistent, so a bounce in one organization stops every

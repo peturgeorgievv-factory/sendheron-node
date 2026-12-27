@@ -99,7 +99,7 @@ export class Emails {
    * Read one send back by the id a send returned: including the delivery
    * lifecycle written later by provider events (deliveredAt, bounced,
    * complainedAt) and open and click counts by people, with machines and
-   * privacy proxies counted beside them. A held send reads `QUEUED` with
+   * unconfirmed opens counted beside them. A held send reads `QUEUED` with
    * `holdReason` and `heldUntil` until it goes, then its outcome. The id a
    * send with `sendAt` answered reads `SCHEDULED` while it waits
    * (`CANCELLED` after a cancel, `FAILED` when dispatch gave up); once it
